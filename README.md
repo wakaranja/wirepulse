@@ -343,3 +343,9 @@ Build an agent yourself with `cd agent && cargo build --release`. To build nativ
 - **Phones, TVs and other devices without an agent** are not visible. The next step is to read router flow data (NetFlow/sFlow from OpenWrt or MikroTik) or DNS logs.
 - **Health data gaps:** battery is reported on Linux only. Windows reads temperatures only when the agent runs as administrator or SYSTEM, as the installer sets it up. Many virtual machines have no temperature sensors.
 - **One shared agent key.** Per-device keys and revoking a device are next on the list.
+
+## License
+
+WirePulse is released under the [MIT License](LICENSE).
+
+The hub started from the Laravel for Rust application template, which is also MIT licensed. Its copyright notice is kept in [`hub/LICENSE.md`](hub/LICENSE.md), as that license requires.
