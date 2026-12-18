@@ -205,7 +205,7 @@ The animated lines work like this:
 | `protocol/` | Rust crate with the report format shared by the agent and the hub |
 | `agent/` | `wirepulse-agent`, which runs on Linux, Windows and macOS |
 | `hub/` | `wirepulse-hub`: a Laravel Rust app, Inertia + React + Tailwind frontend, SQLite |
-| `ci/release.yml` | GitHub Actions workflow that builds the agent for all three platforms and the hub release folder. Move it to `.github/workflows/` before you push. |
+| `.github/workflows/release.yml` | GitHub Actions workflow. On every push and pull request it tests and builds the agent for Linux (x86_64 and arm64), macOS (Apple silicon and Intel) and Windows, and the hub release folder. Pushing a `v*` tag also attaches the builds to a GitHub release. |
 
 ## Prebuilt for Linux x86_64
 
