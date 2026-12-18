@@ -29,7 +29,7 @@ const BAR: Record<Tone, string> = {
 const TEXT: Record<Tone, string> = { ok: 'text-pulse', warn: 'text-warn', danger: 'text-danger' };
 const BADGE: Record<Tone, 'pulse' | 'warn' | 'danger'> = { ok: 'pulse', warn: 'warn', danger: 'danger' };
 
-function Meter({ value, tone }: { value: number; tone: Tone }) {
+export function Meter({ value, tone }: { value: number; tone: Tone }) {
     return (
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
             <div className={`h-full rounded-full transition-[width] ${BAR[tone]}`} style={{ width: `${value}%` }} />
@@ -37,7 +37,8 @@ function Meter({ value, tone }: { value: number; tone: Tone }) {
     );
 }
 
-function Sparkline({ points, tone }: { points: number[]; tone: Tone }) {
+/** A small filled line of 0–100 values, coloured by tone unless a text colour class is given. */
+export function Sparkline({ points, tone = 'ok', color }: { points: number[]; tone?: Tone; color?: string }) {
     if (points.length < 2) return <div className="h-8" />;
     const width = 120;
     const height = 32;
@@ -46,7 +47,11 @@ function Sparkline({ points, tone }: { points: number[]; tone: Tone }) {
         .map((p, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)},${(height - (p / 100) * height).toFixed(1)}`)
         .join(' ');
     return (
-        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className={`h-8 w-full ${TEXT[tone]}`}>
+        <svg
+            viewBox={`0 0 ${width} ${height}`}
+            preserveAspectRatio="none"
+            className={`h-8 w-full ${color ?? TEXT[tone]}`}
+        >
             <path d={`${path} L${width},${height} L0,${height} Z`} fill="currentColor" opacity={0.12} />
             <path d={path} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
         </svg>

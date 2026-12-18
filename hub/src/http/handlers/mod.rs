@@ -5,6 +5,7 @@ pub mod devices;
 pub mod history;
 pub mod installers;
 pub mod live_streams;
+pub mod network_routers;
 pub mod reports;
 pub mod sessions;
 pub mod setup;

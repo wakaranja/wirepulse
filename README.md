@@ -168,6 +168,27 @@ Every agent from 0.3.0 on also reports how its machine is doing, once a second:
 
 The heat level comes from the CPU's own sensor (package or die), not the hottest sensor, because some motherboard sensors report junk values. An offline device shows its last known state, dimmed. Agents older than 0.3.0 still work, but they send no health data.
 
+### Routers
+
+The Routers page (`/routers`) reads your router over the network, so you also see phones, TVs and other devices that can't run an agent. The hub polls each router every 5 seconds, and only reads. It shows:
+
+- **Router:** CPU, memory, temperature, tracked connections, model, system version and uptime
+- **Internet:** live speed with a short chart, public address, gateway and DNS
+- **Clients:** name, IP, MAC, connected or away, Wi-Fi signal and link speed, and DHCP lease. Clients that run a WirePulse agent carry a badge.
+- **Interfaces and Wi-Fi networks:** state, addresses, speed and totals
+
+| Type | Read through | Needs |
+| --- | --- | --- |
+| OpenWrt | ubus over HTTP (`/ubus`) | LuCI, which most builds include |
+| MikroTik | RouterOS REST API (`/rest`) | RouterOS 7.1 or newer, with the `www` or `www-ssl` service on |
+| Other | SNMP v2c | SNMP turned on. Gives no client names, Wi-Fi details or leases. |
+
+Click **+ Add router**. For OpenWrt and MikroTik the form shows commands that create a read-only user. Use that user rather than `root`: it can't change anything, and on OpenWrt it can read CPU use and wired clients, which the web interface doesn't give `root`.
+
+Passwords are encrypted in the database with `APP_KEY`, so keep that key when you move the hub. Use an `https://` address where the router supports it, because over plain HTTP the password crosses your network unencrypted. After a failed read the hub waits 30 seconds before trying again.
+
+Routers supplied by internet providers usually offer none of these interfaces, so the hub can't read them.
+
 ### History, reports and offline alerts
 
 **Where logs are stored.** The live log on the map page is held in memory: the latest 3,000 events. The hub also saves every connection it sees, opened and closed, to the `connection_logs` table in its SQLite database (`storage/app/wirepulse.sqlite`). Next to that it saves per-minute traffic for every app on every device in `traffic_minutes`. Writes go out in batches every 10 seconds, so reports never wait on the disk. Every 10 minutes the hub deletes anything older than `WIREPULSE_HISTORY_HOURS`, which defaults to 24, so the database can't grow without limit.
@@ -340,7 +361,7 @@ Build an agent yourself with `cd agent && cargo build --release`. To build nativ
 ## Limits of this first version
 
 - **Very short-lived processes** (a `curl` that exits in under a second) can show as `unknown`, because they're gone before the next socket-table read.
-- **Phones, TVs and other devices without an agent** are not visible. The next step is to read router flow data (NetFlow/sFlow from OpenWrt or MikroTik) or DNS logs.
+- **Phones, TVs and other devices without an agent** appear only in the client list on the Routers page, without their traffic or apps. The next step is to read router flow data (NetFlow/sFlow from OpenWrt or MikroTik) or DNS logs.
 - **Health data gaps:** battery is reported on Linux only. Windows reads temperatures only when the agent runs as administrator or SYSTEM, as the installer sets it up. Many virtual machines have no temperature sensors.
 - **One shared agent key.** Per-device keys and revoking a device are next on the list.
 

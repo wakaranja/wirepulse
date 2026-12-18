@@ -130,6 +130,18 @@ Each agent also reports how its machine is doing, once a second.
 
 ---
 
+## Routers
+
+The hub reads routers over the network every 5 seconds, without changing anything on them.
+
+- **OpenWrt** (ubus), **MikroTik RouterOS 7** (REST) and **most other routers** (SNMP v2c)
+- Router health, internet speed and addresses, interfaces, Wi-Fi networks and every connected client
+- Clients that also run an agent are marked
+- Ready-made commands create a read-only user on the router. Passwords are stored encrypted.
+- The form recognises the hub's own gateway when it is OpenWrt or RouterOS
+
+---
+
 ## The agent
 
 Runs on **Linux, macOS and Windows**. It is a single Rust binary.
@@ -187,5 +199,5 @@ Runs on **Linux, macOS and Windows**. It is a single Rust binary.
 ## Not yet supported
 
 - Very short-lived processes, such as a `curl` that exits in under a second, can show as `unknown`.
-- Phones, TVs and other devices that can't run an agent are not visible.
+- Phones, TVs and other devices that can't run an agent appear only in a router's client list, without their traffic or apps.
 - All agents share one key. Per-device keys and revoking a device's key are planned.

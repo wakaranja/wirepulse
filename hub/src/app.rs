@@ -7,7 +7,7 @@ use crate::config::wirepulse::WirePulse;
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
 use crate::routes;
-use crate::services::{history, local_agent};
+use crate::services::{history, local_agent, routers};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -36,6 +36,11 @@ pub fn configure() -> ApplicationBuilder {
                 .name("history-flush")
                 .when(|host| host.is_server())
                 .run_on_shutdown();
+            ticks
+                .every(5.seconds(), routers::poll)
+                .name("routers-poll")
+                .immediately()
+                .when(|host| host.is_server());
             ticks
                 .every(10.minutes(), history::prune)
                 .name("history-prune")

@@ -36,6 +36,9 @@ export default function AppShell({ live, actions, children }: Props) {
                     <NavLink href="/" active={url === '/' || url.startsWith('/?')}>
                         Live map
                     </NavLink>
+                    <NavLink href="/routers" active={url.startsWith('/routers')}>
+                        Routers
+                    </NavLink>
                     <NavLink href="/history" active={url.startsWith('/history')}>
                         History
                     </NavLink>

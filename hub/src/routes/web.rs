@@ -2,7 +2,8 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    connection_samples, dashboard, devices, history, installers, live_streams, reports, sessions, setup,
+    connection_samples, dashboard, devices, history, installers, live_streams, network_routers, reports, sessions,
+    setup,
 };
 
 pub fn routes(route: &mut Router) {
@@ -25,6 +26,12 @@ pub fn routes(route: &mut Router) {
         route.get("/history/logs", history::search);
         route.get("/reports", reports::index);
         route.get("/reports/data", reports::show);
+        route.get("/routers", network_routers::index);
+        route.post("/routers", network_routers::store);
+        route.get("/routers/data", network_routers::data);
+        route.get("/routers/gateway", network_routers::gateway);
+        route.put("/routers/{network_router}", network_routers::update);
+        route.delete("/routers/{network_router}", network_routers::destroy);
         route.delete("/devices/{agent_id}", devices::destroy);
         route.get(
             "/devices/{agent_id}/connections/{connection_id}/sample",
