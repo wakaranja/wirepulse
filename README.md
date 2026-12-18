@@ -230,7 +230,7 @@ The animated lines work like this:
 
 ## Prebuilt for Linux x86_64
 
-The `release/` folder has version 0.3.0 builds of the hub and agents. The Linux builds were made against glibc 2.39 (Ubuntu 24.04). On older systems, such as Ubuntu 22.04, they print a `GLIBC_2.39 not found` warning at startup. They have run fine on 22.04 despite it, but if something breaks, build from source:
+The `release/` folder has builds of the hub and agents. The Linux builds were made against glibc 2.39 (Ubuntu 24.04). On older systems, such as Ubuntu 22.04, they print a `GLIBC_2.39 not found` warning at startup. They have run fine on 22.04 despite it, but if something breaks, build from source:
 
 - `wirepulse-hub-linux-x86_64.tar.gz`: the hub release folder. Run `tar xzf` on it, then `cd wirepulse-hub && ./start.sh`.
 - `wirepulse-agent-linux-x86_64`: the agent. Run `chmod +x` on it first.
