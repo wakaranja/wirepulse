@@ -1,0 +1,10 @@
+[package]
+name = "wirepulse-protocol"
+version = "0.1.0"
+edition = "2021"
+description = "Wire format shared by the WirePulse agent and hub"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

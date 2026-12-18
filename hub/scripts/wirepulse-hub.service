@@ -1,0 +1,22 @@
+# systemd unit for the WirePulse hub. The hub starts ./wirepulse-agent from the same folder to
+# watch this machine, and the agent inherits the capture capabilities granted here.
+# Install (with the release folder at /opt/wirepulse-hub):
+#   sudo cp wirepulse-hub.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now wirepulse-hub
+[Unit]
+Description=WirePulse hub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/wirepulse-hub
+ExecStartPre=/opt/wirepulse-hub/wirepulse-hub migrate --force
+ExecStart=/opt/wirepulse-hub/wirepulse-hub
+Restart=always
+RestartSec=5
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

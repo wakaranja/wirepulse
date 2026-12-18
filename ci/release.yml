@@ -1,0 +1,128 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  agent:
+    name: Agent (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - name: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install libpcap (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+
+      - name: Fetch the Npcap SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://npcap.com/dist/npcap-sdk-1.13.zip -OutFile npcap-sdk.zip
+          Expand-Archive npcap-sdk.zip -DestinationPath npcap-sdk
+          "LIBPCAP_LIBDIR=$PWD\npcap-sdk\Lib\x64" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Test
+        if: matrix.target != 'x86_64-apple-darwin'
+        working-directory: agent
+        run: cargo test --target ${{ matrix.target }}
+
+      - name: Build
+        working-directory: agent
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p out
+          bin=agent/target/${{ matrix.target }}/release/wirepulse-agent
+          if [ "${{ runner.os }}" = "Windows" ]; then bin="$bin.exe"; fi
+          cp "$bin" out/
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp agent/packaging/windows/* out/
+            cd out && 7z a ../wirepulse-agent-${{ matrix.name }}.zip * > /dev/null
+          else
+            find agent/packaging -maxdepth 1 -type f -exec cp {} out/ \;
+            cd out && tar -czf ../wirepulse-agent-${{ matrix.name }}.tar.gz *
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wirepulse-agent-${{ matrix.name }}
+          path: wirepulse-agent-${{ matrix.name }}.*
+
+  hub:
+    name: Hub (linux-x86_64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test
+        working-directory: hub
+        run: |
+          npm ci
+          npm run check
+          npm run build
+          cp .env.example .env
+          sed -i 's/^WIREPULSE_AGENT_KEY=.*/WIREPULSE_AGENT_KEY=ci/' .env
+          cargo run --quiet -- key:generate --force
+          cargo test
+
+      - name: Build release folder
+        working-directory: hub
+        run: |
+          rm .env
+          sh scripts/dist.sh
+          tar -czf ../wirepulse-hub-linux-x86_64.tar.gz -C dist wirepulse-hub
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wirepulse-hub-linux-x86_64
+          path: wirepulse-hub-linux-x86_64.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [agent, hub]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/*.tar.gz
+            artifacts/*.zip

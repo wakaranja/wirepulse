@@ -1,0 +1,28 @@
+# systemd unit for the WirePulse agent.
+# Install:
+#   sudo install -m 755 wirepulse-agent /usr/local/bin/
+#   sudo mkdir -p /etc/wirepulse && sudo cp agent.env.example /etc/wirepulse/agent.env   # then edit it
+#   sudo cp wirepulse-agent.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now wirepulse-agent
+[Unit]
+Description=WirePulse network agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/wirepulse/agent.env
+ExecStart=/usr/local/bin/wirepulse-agent
+Restart=always
+RestartSec=5
+# Capture packets and read every process's sockets without running as full root.
+DynamicUser=no
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+StateDirectory=wirepulse
+Environment=WIREPULSE_ID_FILE=/var/lib/wirepulse/device-id
+ProtectSystem=strict
+ProtectHome=read-only
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

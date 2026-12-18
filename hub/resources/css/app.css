@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@theme {
+    --font-sans: 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --color-ink: #000000;
+    --color-panel: #070a08;
+    --color-raised: #0d120f;
+    --color-line: #18221c;
+    --color-line-strong: #24342a;
+    --color-muted: #6b7f73;
+    --color-soft: #a3b5aa;
+    --color-text: #e6f2ea;
+
+    --color-pulse: #00dc82;
+    --color-pulse-bright: #3dffa8;
+    --color-pulse-dim: #00894f;
+    --color-upload: #ff9f1c;
+    --color-danger: #ff3b5c;
+    --color-warn: #ffb020;
+}
+
+html.light {
+    --color-ink: #f4f7f5;
+    --color-panel: #ffffff;
+    --color-raised: #eef3f0;
+    --color-line: #dde6e0;
+    --color-line-strong: #c3d0c8;
+    --color-muted: #5d7066;
+    --color-soft: #364a3f;
+    --color-text: #0a1a11;
+
+    --color-pulse: #00a35f;
+    --color-pulse-bright: #00b86b;
+    --color-pulse-dim: #2c8a5c;
+    --color-upload: #e8590c;
+    --color-danger: #d61f45;
+    --color-warn: #b26b00;
+}
+
+@layer base {
+    html,
+    body {
+        background: var(--color-ink);
+        color: var(--color-text);
+        color-scheme: dark;
+    }
+
+    html.light,
+    html.light body {
+        color-scheme: light;
+    }
+
+    ::selection {
+        background: color-mix(in oklab, var(--color-pulse) 35%, transparent);
+    }
+
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-line-strong) transparent;
+    }
+}
+
+@utility glow {
+    box-shadow:
+        0 0 0 1px color-mix(in oklab, var(--color-pulse) 45%, transparent),
+        0 0 24px -4px color-mix(in oklab, var(--color-pulse) 55%, transparent);
+}
+
+@utility text-glow {
+    text-shadow: 0 0 18px color-mix(in oklab, var(--color-pulse) 70%, transparent);
+}
+
+@utility grid-bg {
+    background-image:
+        radial-gradient(
+            ellipse 80% 60% at 50% 0%,
+            color-mix(in oklab, var(--color-pulse) 9%, transparent),
+            transparent 70%
+        ),
+        linear-gradient(to right, color-mix(in oklab, var(--color-pulse) 5%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in oklab, var(--color-pulse) 5%, transparent) 1px, transparent 1px);
+    background-size:
+        100% 100%,
+        44px 44px,
+        44px 44px;
+}
+
+@keyframes live-ping {
+    0% {
+        transform: scale(1);
+        opacity: 0.8;
+    }
+    100% {
+        transform: scale(2.6);
+        opacity: 0;
+    }
+}
+
+@utility animate-live {
+    animation: live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
