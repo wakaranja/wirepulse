@@ -87,6 +87,10 @@ jobs:
         with:
           node-version: 22
 
+      # The release folder bundles the Linux agent, which links libpcap.
+      - name: Install libpcap
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev
+
       - name: Test
         working-directory: hub
         run: |
