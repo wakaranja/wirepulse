@@ -19,110 +19,71 @@ For a complete list of what it does, see [FEATURES.md](FEATURES.md).
 
 A WirePulse setup has two parts:
 
-- **One hub**, on a machine that stays on, such as a home server or a desktop. It stores the data and serves the dashboard.
-- **An agent on each computer** you want to watch, including the hub's own machine. The hub runs that one itself.
+- **One hub**, on a Linux machine that stays on, such as a home server or a desktop. It stores the data and serves the dashboard.
+- **An agent on each computer** you want to watch. The hub runs the one for its own machine, and the dashboard gives you a command for the others.
 
-### Requirements
+### Quick start
 
-| Part | Needs |
-| --- | --- |
-| Hub (prebuilt) | Linux x86_64 with glibc 2.35 or newer (Ubuntu 22.04+). Built against 2.39: see [Prebuilt for Linux x86_64](#prebuilt-for-linux-x86_64). |
-| Hub (from source) | Rust 1.99+ and Node 22+. The scripts assume Linux (or macOS). |
-| Agent on Linux | x86_64 for the prebuilt binary, and libpcap (the installer adds it) |
-| Agent on Windows | 64-bit Windows, and [Npcap](https://npcap.com) to count bytes |
-| Agent on macOS | Build it from source. libpcap ships with macOS. |
-| Network | Every agent must reach the hub on TCP port 8000 |
-
-### 1. Install the hub
-
-**From the prebuilt release (Linux x86_64):**
+On the hub machine (Ubuntu 22.04 or newer, x86_64):
 
 ```sh
-tar xzf release/wirepulse-hub-linux-x86_64.tar.gz
-cd wirepulse-hub
-./start.sh
+sudo apt install -y curl libpcap0.8 tzdata
+curl -fsSL https://github.com/wakaranja/wirepulse/releases/latest/download/wirepulse-hub-linux-x86_64.tar.gz | tar xz
+cd wirepulse-hub && ./start.sh
 ```
 
-On its first run, `start.sh` creates `.env` with a fresh app key and agent key, sets up the SQLite database, then starts the hub on `0.0.0.0:8000`.
+Then open `http://<hub-ip>:8000` and create your account. Do this straight away: the first visitor gets the setup page, and the account they create is the only one.
 
-**From source:**
-
-```sh
-cd hub
-sh scripts/dist.sh          # builds the frontend, the hub and the Linux agent into dist/wirepulse-hub/
-cd dist/wirepulse-hub
-./start.sh
-```
-
-To include the Windows agent in the hub's downloads, run `agent/scripts/build-windows.sh` before `dist.sh`. It needs `rustup target add x86_64-pc-windows-gnu` and `sudo apt install gcc-mingw-w64-x86-64`.
-
-### 2. Create your account
-
-Open `http://<hub-ip>:8000` in a browser. The first visit shows a setup page. Enter your name, email and password to create the only account. After that, setup is closed and the page asks you to sign in.
+The first run creates `.env` with a fresh app key and agent key, and sets up the SQLite database. On Ubuntu 22.04 you also see ``weak version `GLIBC_2.39' not found``. You can ignore it.
 
 If the page doesn't load from another computer, open the port on the hub's firewall, for example `sudo ufw allow 8000/tcp`.
 
-### 3. Let the hub's own agent capture traffic
+Until the next step, the hub's own machine lists its connections without byte counts.
 
-The hub starts an agent for its own machine. To count bytes and not just list connections, that agent needs capture rights. `start.sh` prints the command when they're missing:
+### Keep the hub running (recommended)
 
-```sh
-sudo setcap cap_net_raw,cap_net_admin,cap_sys_ptrace,cap_dac_read_search+ep "$(pwd)/wirepulse-agent"
-```
-
-Restart the hub afterwards. Replacing the `wirepulse-agent` file, during an update for example, removes these rights, so run the command again. Running the hub as a service (step 4) grants them automatically.
-
-### 4. Run the hub as a service (optional)
-
-To start the hub with the machine and restart it if it stops:
+This starts the hub with the machine, restarts it if it stops, and lets its agent count bytes. Press Ctrl+C to stop the hub, then run this from inside the `wirepulse-hub` folder:
 
 ```sh
-./start.sh                      # once, so .env and the database exist; then press Ctrl+C
-sudo mv ../wirepulse-hub /opt/wirepulse-hub
+cd ..
+sudo mv wirepulse-hub /opt/
+sudo chown -R root:root /opt/wirepulse-hub      # the service can't write to its database without this
+sudo chmod 600 /opt/wirepulse-hub/.env          # it holds the app key and the agent key
 sudo cp /opt/wirepulse-hub/wirepulse-hub.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now wirepulse-hub
 ```
 
-The unit grants the capture capabilities to the hub, and the hub's agent inherits them, so step 3 isn't needed. Read the logs with `journalctl -u wirepulse-hub -f`.
+Read the logs with `journalctl -u wirepulse-hub -f`.
 
-### 5. Add your other computers
-
-**The easy way (Windows and Linux).** On the computer you want to add, open the dashboard at the hub's LAN IP, hostname or Tailscale name. Sign in, click **+ Add device**, and run the one command it shows:
-
-- **Windows:** in PowerShell or Command Prompt, opened as administrator. Install Npcap first with its default options, or the agent runs in "sockets only" mode without byte counts.
-- **Linux (x86_64, systemd):** in a terminal. It uses `sudo`.
-
-The command downloads the agent from your hub, fills in the hub address and key, and sets the agent to start with the computer. Each install link works for 2 hours. The panel also shows the matching uninstall command.
-
-**Windows, by hand.** Download `/downloads/wirepulse-agent-windows-x86_64.zip` from the hub and unzip it. Double-click `install.cmd`, allow it to run as administrator, and paste the hub address and agent key when it asks. Both are shown in **+ Add device**.
-
-**Linux, by hand.** This uses the unit and settings files from this repository's `agent/packaging/` folder.
+To keep running the hub from a terminal instead, give its agent capture rights once, then restart the hub:
 
 ```sh
-sudo apt install libpcap0.8
-curl -fsSLO http://<hub-ip>:8000/downloads/wirepulse-agent-linux-x86_64
-sudo install -m 755 wirepulse-agent-linux-x86_64 /usr/local/bin/wirepulse-agent
-sudo mkdir -p /etc/wirepulse
-sudo cp agent/packaging/agent.env.example /etc/wirepulse/agent.env     # then set the server, key and name in it
-sudo cp agent/packaging/wirepulse-agent.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now wirepulse-agent
+sudo setcap cap_net_raw,cap_net_admin,cap_sys_ptrace,cap_dac_read_search+ep "$(pwd)/wirepulse-agent"
 ```
 
-The unit grants the agent its capture rights, so it doesn't need to run as root.
+### Add your other computers
 
-**macOS.** Build the agent on the Mac, install it, and set it to start at boot with launchd:
+On the computer you want to add, open the dashboard at the hub's LAN IP, hostname or Tailscale name. Sign in, click **+ Add device**, and run the one command it shows. It downloads the agent from your hub, fills in the address and key, and starts the agent with the computer.
+
+- **Linux (x86_64, systemd):** run it in a terminal. It uses `sudo`, and installs libpcap if needed.
+- **Windows (64-bit):** run it in PowerShell or Command Prompt, opened as administrator. Install [Npcap](https://npcap.com) first with its default options, or the agent lists connections without byte counts.
+- **macOS and Linux on ARM:** [install the agent by hand](#installing-an-agent-by-hand).
+
+Each install link works for 2 hours. The panel also shows the matching uninstall command.
+
+**Windows needs one extra step on the hub.** The hub download on GitHub doesn't include the Windows agent, so add it once:
 
 ```sh
-cd agent && cargo build --release
-sudo install -m 755 target/release/wirepulse-agent /usr/local/bin/
-# set the hub address, key and name in packaging/com.wirepulse.agent.plist, then:
-sudo cp packaging/com.wirepulse.agent.plist /Library/LaunchDaemons/
-sudo launchctl bootstrap system /Library/LaunchDaemons/com.wirepulse.agent.plist
+sudo apt install -y unzip
+cd /opt/wirepulse-hub/public/downloads
+sudo curl -fsSLO https://github.com/wakaranja/wirepulse/releases/latest/download/wirepulse-agent-windows-x86_64.zip
+sudo unzip -o wirepulse-agent-windows-x86_64.zip wirepulse-agent.exe
 ```
 
-### 6. Check that it works
+Reload the dashboard and the Windows command appears in **+ Add device**. Or skip this and [install by hand](#installing-an-agent-by-hand) on the Windows PC.
+
+### Check that it works
 
 Within a few seconds, each computer appears on the map with its download and upload speeds and its CPU, RAM and temperature line. If a device shows **no capture: sockets only**, its agent lacks capture rights or Npcap. If it never appears, test the connection to the hub from that computer:
 
@@ -130,7 +91,21 @@ Within a few seconds, each computer appears on the map with its download and upl
 curl http://<hub-ip>:8000/api/version
 ```
 
-To see what an agent would send without sending it, run `wirepulse-agent --dry-run`.
+### Updating
+
+**The hub, as a service.** The new files go over the old ones. Your `.env` and database stay.
+
+```sh
+sudo systemctl stop wirepulse-hub
+curl -fsSL https://github.com/wakaranja/wirepulse/releases/latest/download/wirepulse-hub-linux-x86_64.tar.gz | sudo tar xz -C /opt --no-same-owner
+sudo systemctl start wirepulse-hub
+```
+
+**The hub, from a terminal.** Stop it, run the quick start's `curl` command again from the folder that contains `wirepulse-hub`, run the `setcap` command again (a new agent file loses its rights), then start it.
+
+If you added the Windows agent to the hub, repeat that step too.
+
+**Agents** don't update themselves. Open **+ Add device** on that computer and run the install command again.
 
 ### Uninstalling
 
@@ -228,40 +203,30 @@ The animated lines work like this:
 | `hub/` | `wirepulse-hub`: a Laravel Rust app, Inertia + React + Tailwind frontend, SQLite |
 | `.github/workflows/release.yml` | GitHub Actions workflow. On every push and pull request it tests and builds the agent for Linux (x86_64 and arm64), macOS (Apple silicon and Intel) and Windows, and the hub release folder. Pushing a `v*` tag also attaches the builds to a GitHub release. |
 
-## Prebuilt for Linux x86_64
-
-The `release/` folder has builds of the hub and agents. The Linux builds were made against glibc 2.39 (Ubuntu 24.04). On older systems, such as Ubuntu 22.04, they print a `GLIBC_2.39 not found` warning at startup. They have run fine on 22.04 despite it, but if something breaks, build from source:
-
-- `wirepulse-hub-linux-x86_64.tar.gz`: the hub release folder. Run `tar xzf` on it, then `cd wirepulse-hub && ./start.sh`.
-- `wirepulse-agent-linux-x86_64`: the agent. Run `chmod +x` on it first.
-- `wirepulse-agent-windows-x86_64.zip`: the Windows client, with its installer.
-
 ## Running the hub
-
-You need Rust 1.99 or newer (`rustup update`) and Node 22 or newer.
-
-```sh
-cd hub
-sh scripts/dist.sh                # npm build + cargo build --release → dist/wirepulse-hub/
-cd dist/wirepulse-hub
-./start.sh                        # first run creates .env, an app key and an agent key, then migrates
-```
-
-The hub listens on `0.0.0.0:8000`. Open `http://<hub-ip>:8000` and create your account. The first visit opens a setup page, and that account is the only one.
 
 ### The hub watches its own machine
 
 The hub starts `wirepulse-agent` itself, so the machine running the hub always shows up on the dashboard with a **hub** badge. It checks every 5 seconds and restarts the agent if it stops. The agent is started with `--exit-with-parent`, so it stops when the hub stops, and it gets the agent key through an environment variable rather than the command line.
 
-The agent needs capture rights to count bytes. Without them it shows the hub's connections in "sockets only" mode. Give it those rights once with either of these:
-
-- **Running from a terminal:** `sudo setcap cap_net_raw,cap_net_admin,cap_sys_ptrace,cap_dac_read_search+ep ./wirepulse-agent`. `start.sh` prints this command when it's needed.
-- **After an update:** copying in a new `wirepulse-agent` binary removes these rights, so run `setcap` again. `release/update-hub.sh` does this for you.
-- **Running as a service:** use `wirepulse-hub.service` from the release folder. It grants these capabilities to the hub, and the agent inherits them. Run `./start.sh` once first so `.env` exists, then move the folder to `/opt/wirepulse-hub`.
+The agent needs capture rights to count bytes. The systemd unit grants them to the hub, and the agent inherits them. From a terminal, use the `setcap` command that `start.sh` prints.
 
 Set `WIREPULSE_LOCAL_AGENT=off` to turn this off, or set it to a path to use a different agent binary. `WIREPULSE_LOCAL_AGENT_NAME` sets the name the dashboard shows for this machine.
 
-The release folder holds the `wirepulse-hub` and `wirepulse-agent` binaries, `public/`, `resources/views/`, `storage/` and a systemd unit. The SQLite database lives at `storage/app/wirepulse.sqlite`. You can copy the folder anywhere and run it with systemd.
+### Building from source
+
+You need Rust 1.99 or newer (`rustup update`), Node 22 or newer, and `libpcap-dev`.
+
+```sh
+cd hub
+sh scripts/dist.sh                # frontend, hub and Linux agent → dist/wirepulse-hub/
+cd dist/wirepulse-hub
+./start.sh
+```
+
+You can copy the `wirepulse-hub` folder anywhere. The SQLite database lives in it, at `storage/app/wirepulse.sqlite`.
+
+To include the Windows agent in the hub's downloads, run `agent/scripts/build-windows.sh` before `dist.sh`. It needs `rustup target add x86_64-pc-windows-gnu` and `sudo apt install gcc-mingw-w64-x86-64 zip`, but not the Npcap SDK.
 
 To develop with hot reload, run this:
 
@@ -273,12 +238,6 @@ cargo run -- key:generate
 cargo run -- migrate
 npm run dev            # Rust server + Vite
 ```
-
-### Updating the hub
-
-Stop the hub, then run `release/update-hub.sh`. It unpacks `wirepulse-hub-linux-x86_64.tar.gz` over `release/wirepulse-hub`, keeps your `.env` and database, and restores the agent's capture rights (it asks for your password). Then start the hub again with `./start.sh`.
-
-Agents on other computers don't update themselves. To update one, open **Add device** on that computer and run the install command again.
 
 ### Hub settings (`.env`)
 
@@ -316,38 +275,51 @@ Other options:
 
 By default the agent captures on every physical interface. It skips loopback, Docker/VM bridges and VPN tunnels (including `tailscale0`), because that traffic is already counted on the physical interface.
 
-### One-command install (Windows and Linux)
-
-Open the dashboard on the computer you want to add, using the hub's LAN IP, hostname or Tailscale name. Sign in, then click **Add device**. The panel picks your operating system and shows one command, signed by the hub and valid for 2 hours:
-
-| Platform | Install | Remove |
-| --- | --- | --- |
-| Windows (PowerShell as Administrator) | `irm '<signed link>' \| iex` | `irm 'http://hub:8000/uninstall/windows' \| iex` |
-| Windows (Command Prompt as Administrator) | `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm '<signed link>' \| iex"` | same as above, wrapped the same way |
-| Linux (x86_64, systemd) | `curl -fsSL '<signed link>' \| sudo sh` | `curl -fsSL 'http://hub:8000/uninstall/linux' \| sudo sh` |
+### What the one-command install does
 
 The hub generates the install script on the spot, with its own address and the agent key filled in. The script downloads the agent from the hub's `/downloads/` and sets it to start with the computer:
 
 - **Windows:** it registers a startup task that runs as SYSTEM. If Npcap is missing, it opens the Npcap download page.
 - **Linux:** it installs a systemd service with capture rights, and installs libpcap first if needed.
 
-The removal scripts contain no secrets. A tampered or expired install link gets `403`.
-
-A manual package, `/downloads/wirepulse-agent-windows-x86_64.zip` with `install.cmd`, is still available.
+The link is signed by the hub and valid for 2 hours. A tampered or expired link gets `403`. The removal scripts contain no secrets.
 
 The Windows agent loads Npcap's `wpcap.dll` only when needed and looks for it in `System32\Npcap`. So it starts without Npcap, in sockets-only mode, and you don't need Npcap's "WinPcap compatible" option.
 
-To build the Windows agent from Linux, run `agent/scripts/build-windows.sh`. It needs `rustup target add x86_64-pc-windows-gnu` and `sudo apt install gcc-mingw-w64-x86-64`, but not the Npcap SDK. Then run `hub/scripts/dist.sh`, which puts the agents into the hub's downloads.
+### Installing an agent by hand
 
-### Starting with the computer
+The hub address and agent key are in **+ Add device**. All agent downloads are on the [latest release](https://github.com/wakaranja/wirepulse/releases/latest).
 
-To start the agent with the computer, use the files in `agent/packaging/`:
+**Linux.** For ARM, replace `x86_64` with `arm64`:
 
-- **Linux:** `wirepulse-agent.service` (systemd) with `agent.env.example`
-- **macOS:** `com.wirepulse.agent.plist` (launchd)
-- **Windows:** `windows/install.cmd`, as described above
+```sh
+sudo apt install -y curl libpcap0.8
+mkdir wirepulse-agent && cd wirepulse-agent
+curl -fsSL https://github.com/wakaranja/wirepulse/releases/latest/download/wirepulse-agent-linux-x86_64.tar.gz | tar xz
+sudo install -m 755 wirepulse-agent /usr/local/bin/
+sudo install -D -m 600 agent.env.example /etc/wirepulse/agent.env
+sudo nano /etc/wirepulse/agent.env              # set the server, key and name
+sudo cp wirepulse-agent.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now wirepulse-agent
+```
 
-Build an agent yourself with `cd agent && cargo build --release`. To build natively on Windows, set `LIBPCAP_LIBDIR` to the Npcap SDK's `Lib\x64` folder first. To get prebuilt binaries for all three platforms, push a `v*` tag and CI will attach them to a GitHub release.
+**macOS** (Apple silicon or Intel):
+
+```sh
+mkdir wirepulse-agent && cd wirepulse-agent
+curl -fsSL https://github.com/wakaranja/wirepulse/releases/latest/download/wirepulse-agent-macos-$(uname -m).tar.gz | tar xz
+sudo install -d /usr/local/bin && sudo install -m 755 wirepulse-agent /usr/local/bin/
+nano com.wirepulse.agent.plist                  # set the server, key and name
+sudo install -m 600 -o root -g wheel com.wirepulse.agent.plist /Library/LaunchDaemons/
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.wirepulse.agent.plist
+```
+
+**Windows.** Download [wirepulse-agent-windows-x86_64.zip](https://github.com/wakaranja/wirepulse/releases/latest/download/wirepulse-agent-windows-x86_64.zip) and unzip it. Double-click `install.cmd`, allow it to run as administrator, and paste the hub address and agent key when it asks.
+
+### Building an agent
+
+Run `cd agent && cargo build --release`. Linux needs `libpcap-dev`. To build natively on Windows, set `LIBPCAP_LIBDIR` to the Npcap SDK's `Lib\x64` folder first. To build the Windows agent from Linux, see [Building from source](#building-from-source).
 
 ## How the agent works
 
