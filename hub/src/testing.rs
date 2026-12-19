@@ -25,7 +25,7 @@ pub fn configure() -> ApplicationBuilder {
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
             ("DB_CONNECTION", "sqlite"),
-            ("DATABASE_URL", "sqlite://storage/app/testing.sqlite?mode=rwc"),
+            ("DATABASE_URL", "sqlite::memory:"),
             ("WIREPULSE_AGENT_KEY", "test-agent-key"),
         ])
         .refresh_database()
