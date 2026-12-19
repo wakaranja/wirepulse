@@ -79,6 +79,7 @@ jobs:
 
   hub:
     name: Hub (linux-x86_64)
+    needs: agent
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -102,11 +103,24 @@ jobs:
           cargo run --quiet -- key:generate --force
           cargo test
 
+      # dist.sh bundles the Windows agent when it finds one here, for the dashboard's install command.
+      - uses: actions/download-artifact@v4
+        with:
+          name: wirepulse-agent-windows-x86_64
+          path: windows-agent
+
+      - name: Add the Windows agent
+        run: |
+          out=agent/target/x86_64-pc-windows-gnu/release
+          mkdir -p "$out"
+          unzip -o windows-agent/wirepulse-agent-windows-x86_64.zip wirepulse-agent.exe -d "$out"
+
       - name: Build release folder
         working-directory: hub
         run: |
           rm .env
           sh scripts/dist.sh
+          test -f dist/wirepulse-hub/public/downloads/wirepulse-agent.exe
           tar -czf ../wirepulse-hub-linux-x86_64.tar.gz -C dist wirepulse-hub
 
       - uses: actions/upload-artifact@v4
@@ -121,6 +135,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -130,3 +145,4 @@ jobs:
           files: |
             artifacts/*.tar.gz
             artifacts/*.zip
+            install.sh

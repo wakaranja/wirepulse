@@ -1,5 +1,6 @@
 #!/usr/bin/env sh
 # Starts the WirePulse hub from a release folder. On first run it creates .env with fresh keys.
+# With --setup it only does that, then exits.
 set -e
 cd "$(dirname "$0")"
 
@@ -12,6 +13,10 @@ if [ ! -f .env ]; then
 fi
 
 mkdir -p storage/app storage/logs storage/framework
+
+if [ "${1:-}" = "--setup" ]; then
+    exit 0
+fi
 
 # The hub starts ./wirepulse-agent to watch this machine. Without capture rights it can only list
 # connections, so offer the one-time command that lets it capture packets without running as root.
